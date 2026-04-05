@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>MITY</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Noto Sans JP', sans-serif;
+      background: #f5f3ee;
+      color: #1a1a18;
+      min-height: 100vh;
+      padding: 2.5rem 1.25rem;
+    }
+
+    .container { max-width: 480px; margin: 0 auto; }
+
+    header { margin-bottom: 2.5rem; }
+    header h1 { font-size: 13px; font-weight: 500; letter-spacing: 0.12em; color: #888; text-transform: uppercase; margin-bottom: 0.5rem; }
+    header p { font-size: 22px; font-weight: 500; color: #1a1a18; }
+
+    .mood-row { display: flex; gap: 8px; margin-bottom: 1.5rem; }
+    .mood-btn {
+      flex: 1; padding: 12px 6px; border-radius: 10px;
+      border: 1.5px solid #d8d4cc;
+      background: #fff;
+      font-family: 'Noto Sans JP', sans-serif;
+      font-size: 14px; font-weight: 500; color: #555;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .mood-btn:hover { border-color: #aaa; color: #1a1a18; }
+    .mood-btn.active-hard  { background: #fff4f0; border-color: #d96b3f; color: #c0522a; }
+    .mood-btn.active-normal{ background: #f0f5ff; border-color: #4a7fe0; color: #2d5fc4; }
+    .mood-btn.active-easy  { background: #f0fbf3; border-color: #3daa5e; color: #267a40; }
+
+    .task-card {
+      background: #fff;
+      border-radius: 12px;
+      border: 1.5px solid #e0dbd2;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1rem;
+      display: none;
+      animation: rise 0.2s ease;
+    }
+    .task-card.visible { display: block; }
+    @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .task-card p { font-size: 15px; color: #1a1a18; line-height: 1.6; }
+
+    .done-btn {
+      width: 100%; padding: 13px;
+      border-radius: 10px; border: none;
+      background: #1a1a18; color: #f5f3ee;
+      font-family: 'Noto Sans JP', sans-serif;
+      font-size: 14px; font-weight: 500;
+      cursor: pointer; transition: opacity 0.15s;
+      display: none; margin-bottom: 1rem;
+    }
+    .done-btn.visible { display: block; }
+    .done-btn:hover { opacity: 0.8; }
+
+    .flash {
+      font-size: 13px; color: #3daa5e;
+      font-weight: 500; margin-bottom: 1.5rem;
+      min-height: 20px;
+    }
+
+    .history-section { margin-top: 2rem; }
+    .history-header {
+      display: flex; justify-content: space-between; align-items: baseline;
+      margin-bottom: 1rem;
+    }
+    .history-header h2 { font-size: 13px; font-weight: 500; letter-spacing: 0.1em; color: #888; text-transform: uppercase; }
+    .count-badge {
+      font-family: 'DM Mono', monospace;
+      font-size: 12px; color: #888;
+      background: #ede9e1; border-radius: 20px;
+      padding: 3px 10px;
+    }
+
+    .history-list { display: flex; flex-direction: column; gap: 8px; }
+    .history-item {
+      background: #fff; border-radius: 10px;
+      border: 1.5px solid #e0dbd2;
+      padding: 0.75rem 1rem;
+      display: flex; justify-content: space-between; align-items: center;
+      animation: rise 0.2s ease;
+    }
+    .history-item .mood-tag {
+      font-size: 12px; font-weight: 500; padding: 3px 9px;
+      border-radius: 20px;
+    }
+    .tag-hard   { background: #fff4f0; color: #c0522a; }
+    .tag-normal { background: #f0f5ff; color: #2d5fc4; }
+    .tag-easy   { background: #f0fbf3; color: #267a40; }
+    .history-item .task-text { font-size: 13px; color: #444; flex: 1; margin: 0 10px; }
+    .history-item .time-text {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px; color: #aaa; white-space: nowrap;
+    }
+
+    .empty { font-size: 13px; color: #bbb; text-align: center; padding: 1.5rem 0; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>MITY</h1>
+    <p>今日の気分は？</p>
+  </header>
+
+  <div class="mood-row">
+    <button class="mood-btn" onclick="selectMood('hard', this)">😮‍💨 きつい</button>
+    <button class="mood-btn" onclick="selectMood('normal', this)">😐 普通</button>
+    <button class="mood-btn" onclick="selectMood('easy', this)">😄 いける</button>
+  </div>
+
+  <div class="task-card" id="task-card">
+    <p id="task-text"></p>
+  </div>
+
+  <button class="done-btn" id="done-btn" onclick="complete()">✓ 完了</button>
+
+  <div class="flash" id="flash"></div>
+
+  <div class="history-section">
+    <div class="history-header">
+      <h2>完了履歴</h2>
+      <span class="count-badge" id="count-badge">0回</span>
+    </div>
+    <div class="history-list" id="history-list"></div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = "mity_history";
+  const tasks = {
+    hard:   "英語字幕のYouTube動画を5分見る",
+    normal: "英単語5個 + 問題3問",
+    easy:   "英単語10個 + 問題5問"
+  };
+  const moodLabel = { hard: "きつい", normal: "普通", easy: "いける" };
+  const moodClass = { hard: "tag-hard", normal: "tag-normal", easy: "tag-easy" };
+  const btnClass  = { hard: "active-hard", normal: "active-normal", easy: "active-easy" };
+
+  let currentMood = null;
+
+  function getHistory() {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+  }
+
+  function saveHistory(history) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+  }
+
+  function selectMood(mood, btn) {
+    currentMood = mood;
+    document.querySelectorAll('.mood-btn').forEach(b => b.className = 'mood-btn');
+    btn.classList.add(btnClass[mood]);
+    document.getElementById("task-text").textContent = tasks[mood];
+    document.getElementById("task-card").classList.add("visible");
+    document.getElementById("done-btn").classList.add("visible");
+    document.getElementById("flash").textContent = "";
+  }
+
+  function complete() {
+    if (!currentMood) return;
+    const now = new Date();
+    const record = {
+      mood: currentMood,
+      task: tasks[currentMood],
+      datetime: now.toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })
+    };
+    const history = getHistory();
+    history.unshift(record);
+    saveHistory(history);
+    document.getElementById("flash").textContent = "✓ 今日の一歩が積み重なりました";
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const history = getHistory();
+    const today = new Date().toLocaleDateString("ja-JP");
+    const todayCount = history.filter(r => r.datetime.startsWith(today.replace(/\//g, "/").slice(5))).length;
+
+    document.getElementById("count-badge").textContent = `${history.length}回`;
+
+    const list = document.getElementById("history-list");
+    if (history.length === 0) {
+      list.innerHTML = '<p class="empty">まだ記録がありません</p>';
+      return;
+    }
+    list.innerHTML = history.map(r => `
+      <div class="history-item">
+        <span class="mood-tag ${moodClass[r.mood]}">${moodLabel[r.mood]}</span>
+        <span class="task-text">${r.task}</span>
+        <span class="time-text">${r.datetime}</span>
+      </div>
+    `).join("");
+  }
+
+  renderHistory();
+</script>
+</body>
+</html>
